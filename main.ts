@@ -50,6 +50,10 @@ function pngProblems(b: Buffer): string[] {
     found.push('has no IHDR chunk');
     return found;
   }
+  if (b.readUInt32BE(8) !== 13) {
+    found.push('has a malformed IHDR chunk');
+    return found;
+  }
   const size = pngSize(b);
   if (size.width > MAX_WIDTH || size.height > MAX_HEIGHT) {
     found.push(`is ${size.width}x${size.height} pixels (max ${MAX_WIDTH}x${MAX_HEIGHT})`);
@@ -68,9 +72,13 @@ function pngProblems(b: Buffer): string[] {
       found.push(`chunk ${type} overruns the file`);
       break;
     }
+    const crcAt = at + 8 + len;
     at += 12 + len;
     if (type === 'IEND') {
       sawIend = true;
+      if (b.readUInt32BE(crcAt) !== 0xae426082) {
+        found.push('has a bad IEND CRC');
+      }
       break;
     }
   }
